@@ -1,0 +1,9 @@
+# Databricks App runtime config for Parity (app/app.py), deployed from the bundle root.
+command: ["streamlit", "run", "app/app.py", "--server.headless", "true"]
+env:
+  - name: SERVING_ENDPOINT
+    valueFrom: serving-endpoint
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: PARITY_CATALOG
+    value: workspace

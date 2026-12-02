@@ -1,0 +1,357 @@
+# Parity benchmark: legacy Oracle report queries over the LEGACY_EHR sample.
+# Each query is run on Oracle (truth) and, after conversion, on Databricks.
+#   trap:      the migration pitfall this query exercises
+#   compare:   true  -> results must match on both platforms
+#              false -> conversion-only (DML, PL/SQL, non-deterministic)
+#   ordered:   true  -> row order is part of the answer
+# Fixed "as of" date for the data: DATE '2026-11-30'.
+
+- id: Q01
+  title: Middle name with a default
+  trap: NVL
+  compare: true
+  sql: |
+    SELECT PAT_ID, NVL(MIDDLE_NM, '-') AS MIDDLE_NM
+    FROM PAT_MASTER
+
+- id: Q02
+  title: Patient full name
+  trap: "|| treats NULL as empty in Oracle but makes the whole string NULL in Databricks"
+  compare: true
+  sql: |
+    SELECT PAT_ID, FIRST_NM || ' ' || MIDDLE_NM || ' ' || LAST_NM AS FULL_NM
+    FROM PAT_MASTER
+
+- id: Q03
+  title: Encounters by care setting
+  trap: DECODE
+  compare: true
+  sql: |
+    SELECT DECODE(ENC_CLASS, 'inpatient', 'IP', 'emergency', 'ED', 'urgentcare', 'ED', 'OP') AS SETTING,
+           COUNT(*) AS ENCOUNTERS
+    FROM ENC_FACT
+    GROUP BY DECODE(ENC_CLASS, 'inpatient', 'IP', 'emergency', 'ED', 'urgentcare', 'ED', 'OP')
+
+- id: Q04
+  title: Living vs deceased patients
+  trap: "DECODE matches NULL = NULL; CASE WHEN x = NULL never does"
+  compare: true
+  sql: |
+    SELECT DECODE(DEATH_DT, NULL, 'Living', 'Deceased') AS VITAL_STATUS, COUNT(*) AS PATIENTS
+    FROM PAT_MASTER
+    GROUP BY DECODE(DEATH_DT, NULL, 'Living', 'Deceased')
+
+- id: Q05
+  title: Active vs resolved diagnoses
+  trap: NVL2
+  compare: true
+  sql: |
+    SELECT NVL2(RESOLVED_DT, 'Resolved', 'Active') AS DX_STATUS, COUNT(*) AS DIAGNOSES
+    FROM DX_FACT
+    GROUP BY NVL2(RESOLVED_DT, 'Resolved', 'Active')
+
+- id: Q06
+  title: Encounters per patient, including patients with none in 2026
+  trap: "(+) outer join; a careless conversion silently becomes an inner join"
+  compare: true
+  sql: |
+    SELECT P.PAT_ID, COUNT(E.ENC_ID) AS ENCOUNTERS_2026
+    FROM PAT_MASTER P, ENC_FACT E
+    WHERE P.PAT_ID = E.PAT_ID(+)
+      AND E.START_DTTM(+) >= DATE '2026-01-01'
+    GROUP BY P.PAT_ID
+
+- id: Q07
+  title: Ten most expensive encounters
+  trap: "ROWNUM top-N over an ordered subquery"
+  compare: true
+  sql: |
+    SELECT ENC_ID, TOTAL_CLAIM_COST
+    FROM (SELECT ENC_ID, TOTAL_CLAIM_COST FROM ENC_FACT ORDER BY TOTAL_CLAIM_COST DESC, ENC_ID)
+    WHERE ROWNUM <= 10
+
+- id: Q08
+  title: Page 2 of encounters by cost
+  trap: "ROWNUM pagination with a nested RN alias"
+  compare: true
+  sql: |
+    SELECT ENC_ID, TOTAL_CLAIM_COST
+    FROM (SELECT A.*, ROWNUM AS RN
+          FROM (SELECT ENC_ID, TOTAL_CLAIM_COST FROM ENC_FACT ORDER BY TOTAL_CLAIM_COST DESC, ENC_ID) A
+          WHERE ROWNUM <= 20)
+    WHERE RN > 10
+
+- id: Q09
+  title: Five most recent patient deaths
+  trap: "Oracle sorts NULLs first on DESC; most engines differ"
+  compare: true
+  ordered: true
+  sql: |
+    SELECT PAT_ID, DEATH_DT
+    FROM PAT_MASTER
+    ORDER BY DEATH_DT DESC, PAT_ID
+    FETCH FIRST 5 ROWS ONLY
+
+- id: Q10
+  title: Geography tree
+  trap: "CONNECT BY hierarchy with LEVEL and SYS_CONNECT_BY_PATH"
+  compare: true
+  sql: |
+    SELECT GEO_ID, GEO_NM, LEVEL AS DEPTH, SYS_CONNECT_BY_PATH(GEO_NM, '/') AS GEO_PATH
+    FROM GEO_HIER
+    START WITH PARENT_GEO_ID IS NULL
+    CONNECT BY PRIOR GEO_ID = PARENT_GEO_ID
+
+- id: Q11
+  title: Cities under each county
+  trap: "CONNECT BY with CONNECT_BY_ROOT"
+  compare: true
+  sql: |
+    SELECT CONNECT_BY_ROOT GEO_NM AS COUNTY_NM, COUNT(*) - 1 AS CITIES
+    FROM GEO_HIER
+    START WITH GEO_LEVEL = 'COUNTY'
+    CONNECT BY PRIOR GEO_ID = PARENT_GEO_ID
+    GROUP BY CONNECT_BY_ROOT GEO_NM
+
+- id: Q12
+  title: Encounters by month
+  trap: "TO_CHAR date mask: YYYY means week-year in Spark patterns"
+  compare: true
+  sql: |
+    SELECT TO_CHAR(START_DTTM, 'YYYY-MM') AS MONTH, COUNT(*) AS ENCOUNTERS
+    FROM ENC_FACT
+    GROUP BY TO_CHAR(START_DTTM, 'YYYY-MM')
+
+- id: Q13
+  title: Inpatient admissions with a display date
+  trap: "TO_CHAR 'DD-MON-YYYY': DD is day-of-year and MON is not upper case in Spark"
+  compare: true
+  sql: |
+    SELECT ENC_ID, TO_CHAR(START_DTTM, 'DD-MON-YYYY') AS ADMIT_DT
+    FROM ENC_FACT
+    WHERE ENC_CLASS = 'inpatient'
+
+- id: Q14
+  title: Daily encounter counts in March 2025
+  trap: "TRUNC(date) to the day"
+  compare: true
+  sql: |
+    SELECT TRUNC(START_DTTM) AS ENC_DAY, COUNT(*) AS ENCOUNTERS
+    FROM ENC_FACT
+    WHERE START_DTTM >= DATE '2025-03-01' AND START_DTTM < DATE '2025-04-01'
+    GROUP BY TRUNC(START_DTTM)
+
+- id: Q15
+  title: Monthly claim cost
+  trap: "TRUNC(date, 'MM')"
+  compare: true
+  sql: |
+    SELECT TRUNC(START_DTTM, 'MM') AS MONTH_START, SUM(TOTAL_CLAIM_COST) AS CLAIM_COST
+    FROM ENC_FACT
+    GROUP BY TRUNC(START_DTTM, 'MM')
+
+- id: Q16
+  title: Average inpatient length of stay in hours
+  trap: "date - date returns days (a number) in Oracle"
+  compare: true
+  sql: |
+    SELECT ROUND(AVG((STOP_DTTM - START_DTTM) * 24), 2) AS AVG_LOS_HOURS
+    FROM ENC_FACT
+    WHERE ENC_CLASS = 'inpatient'
+
+- id: Q17
+  title: 30-day inpatient readmissions
+  trap: "date + number adds days in Oracle; LAG over dates"
+  compare: true
+  sql: |
+    SELECT COUNT(*) AS READMISSIONS
+    FROM (SELECT PAT_ID, START_DTTM,
+                 LAG(STOP_DTTM) OVER (PARTITION BY PAT_ID ORDER BY START_DTTM, ENC_ID) AS PREV_STOP
+          FROM ENC_FACT
+          WHERE ENC_CLASS = 'inpatient')
+    WHERE START_DTTM <= PREV_STOP + 30
+
+- id: Q18
+  title: Patient age bands as of 30 Nov 2026
+  trap: "MONTHS_BETWEEN and FLOOR"
+  compare: true
+  sql: |
+    SELECT CASE WHEN AGE < 18 THEN '0-17' WHEN AGE < 65 THEN '18-64' ELSE '65+' END AS AGE_BAND,
+           COUNT(*) AS PATIENTS
+    FROM (SELECT FLOOR(MONTHS_BETWEEN(DATE '2026-11-30', BIRTH_DT) / 12) AS AGE
+          FROM PAT_MASTER WHERE DEATH_DT IS NULL)
+    GROUP BY CASE WHEN AGE < 18 THEN '0-17' WHEN AGE < 65 THEN '18-64' ELSE '65+' END
+
+- id: Q19
+  title: Claim cost by year
+  trap: "EXTRACT"
+  compare: true
+  sql: |
+    SELECT EXTRACT(YEAR FROM START_DTTM) AS YR, SUM(TOTAL_CLAIM_COST) AS CLAIM_COST
+    FROM ENC_FACT
+    GROUP BY EXTRACT(YEAR FROM START_DTTM)
+
+- id: Q20
+  title: Encounters by month-end date
+  trap: "LAST_DAY returns a DATE with time in Oracle"
+  compare: true
+  sql: |
+    SELECT TRUNC(LAST_DAY(START_DTTM)) AS MONTH_END, COUNT(*) AS ENCOUNTERS
+    FROM ENC_FACT
+    WHERE START_DTTM >= DATE '2026-01-01'
+    GROUP BY TRUNC(LAST_DAY(START_DTTM))
+
+- id: Q21
+  title: Payers by ownership type
+  trap: "LISTAGG ... WITHIN GROUP ordering"
+  compare: true
+  sql: |
+    SELECT OWNERSHIP_CD, LISTAGG(PAYER_NM, ', ') WITHIN GROUP (ORDER BY PAYER_NM) AS PAYERS
+    FROM PAYER_REF
+    GROUP BY OWNERSHIP_CD
+
+- id: Q22
+  title: Living patients with no visit in 2025
+  trap: "MINUS"
+  compare: true
+  sql: |
+    SELECT PAT_ID FROM PAT_MASTER WHERE DEATH_DT IS NULL
+    MINUS
+    SELECT PAT_ID FROM ENC_FACT WHERE START_DTTM >= DATE '2025-01-01' AND START_DTTM < DATE '2026-01-01'
+
+- id: Q23
+  title: Patients seen in both emergency and inpatient care
+  trap: "INTERSECT"
+  compare: true
+  sql: |
+    SELECT PAT_ID FROM ENC_FACT WHERE ENC_CLASS = 'emergency'
+    INTERSECT
+    SELECT PAT_ID FROM ENC_FACT WHERE ENC_CLASS = 'inpatient'
+
+- id: Q24
+  title: Second word of the encounter description
+  trap: "INSTR with an occurrence argument (Spark's instr has no occurrence)"
+  compare: true
+  sql: |
+    SELECT ENC_DESC, COUNT(*) AS ENCOUNTERS,
+           SUBSTR(ENC_DESC, INSTR(ENC_DESC, ' ', 1, 1) + 1,
+                  INSTR(ENC_DESC || ' ', ' ', 1, 2) - INSTR(ENC_DESC, ' ', 1, 1) - 1) AS WORD2
+    FROM ENC_FACT
+    GROUP BY ENC_DESC
+
+- id: Q25
+  title: Last three digits of the ZIP code
+  trap: "SUBSTR with a negative start"
+  compare: true
+  sql: |
+    SELECT SUBSTR(ZIP_CD, -3) AS ZIP3, COUNT(*) AS PATIENTS
+    FROM PAT_MASTER
+    GROUP BY SUBSTR(ZIP_CD, -3)
+
+- id: Q26
+  title: Provider surname without the numeric suffix
+  trap: "REGEXP_SUBSTR with an occurrence argument"
+  compare: true
+  sql: |
+    SELECT PROV_ID, REGEXP_SUBSTR(PROV_NM, '[A-Za-z]+', 1, 2) AS SURNAME
+    FROM PROV_REF
+
+- id: Q27
+  title: Patients without a middle name
+  trap: "Oracle stores '' as NULL; a data load can turn NULLs into empty strings"
+  compare: true
+  sql: |
+    SELECT COUNT(*) AS NO_MIDDLE_NAME
+    FROM PAT_MASTER
+    WHERE MIDDLE_NM IS NULL
+
+- id: Q28
+  title: Top three encounters per payer
+  trap: "RANK() OVER with ties"
+  compare: true
+  sql: |
+    SELECT PAYER_NM, ENC_ID, TOTAL_CLAIM_COST, RNK
+    FROM (SELECT Y.PAYER_NM, E.ENC_ID, E.TOTAL_CLAIM_COST,
+                 RANK() OVER (PARTITION BY Y.PAYER_NM ORDER BY E.TOTAL_CLAIM_COST DESC, E.ENC_ID) AS RNK
+          FROM ENC_FACT E JOIN PAYER_REF Y ON E.PAYER_ID = Y.PAYER_ID)
+    WHERE RNK <= 3
+
+- id: Q29
+  title: Share of claim cost by payer
+  trap: "RATIO_TO_REPORT has no Databricks equivalent"
+  compare: true
+  sql: |
+    SELECT Y.PAYER_NM, ROUND(RATIO_TO_REPORT(SUM(E.TOTAL_CLAIM_COST)) OVER (), 4) AS COST_SHARE
+    FROM ENC_FACT E JOIN PAYER_REF Y ON E.PAYER_ID = Y.PAYER_ID
+    GROUP BY Y.PAYER_NM
+
+- id: Q30
+  title: Encounters by year and care setting
+  trap: "PIVOT"
+  compare: true
+  sql: |
+    SELECT *
+    FROM (SELECT EXTRACT(YEAR FROM START_DTTM) AS YR, ENC_CLASS FROM ENC_FACT)
+    PIVOT (COUNT(*) FOR ENC_CLASS IN ('inpatient' AS INPATIENT, 'emergency' AS EMERGENCY, 'wellness' AS WELLNESS))
+
+- id: Q31
+  title: Latest date per diagnosis episode
+  trap: "GREATEST returns NULL if any argument is NULL in Oracle; Spark skips NULLs"
+  compare: true
+  sql: |
+    SELECT DX_CODE, COUNT(*) AS EPISODES, COUNT(GREATEST(ONSET_DT, RESOLVED_DT)) AS WITH_LATEST_DATE
+    FROM DX_FACT
+    GROUP BY DX_CODE
+
+- id: Q32
+  title: Visit reason with a fallback label
+  trap: "NVL to '' is still NULL in Oracle"
+  compare: true
+  sql: |
+    SELECT NVL(REASON_DESC, '') || ' visit' AS REASON_LABEL, COUNT(*) AS ENCOUNTERS
+    FROM ENC_FACT
+    WHERE ENC_CLASS = 'emergency'
+    GROUP BY NVL(REASON_DESC, '') || ' visit'
+
+- id: Q33
+  title: Average cost per patient, rounded
+  trap: "ROUND and integer/decimal arithmetic"
+  compare: true
+  sql: |
+    SELECT ROUND(SUM(TOTAL_CLAIM_COST) / COUNT(DISTINCT PAT_ID), 2) AS AVG_COST_PER_PATIENT,
+           ROUND(SUM(PAYER_COVERAGE) / SUM(TOTAL_CLAIM_COST) * 100, 1) AS PCT_COVERED
+    FROM ENC_FACT
+
+- id: Q34
+  title: Encounters in the last 30 days
+  trap: "SYSDATE: results depend on when it runs"
+  compare: false
+  sql: |
+    SELECT COUNT(*) AS RECENT_ENCOUNTERS
+    FROM ENC_FACT
+    WHERE START_DTTM >= TRUNC(SYSDATE) - 30
+
+- id: Q35
+  title: Upsert payer names
+  trap: "MERGE (DML)"
+  compare: false
+  sql: |
+    MERGE INTO PAYER_REF T
+    USING (SELECT PAYER_ID, UPPER(PAYER_NM) AS PAYER_NM FROM PAYER_REF) S
+    ON (T.PAYER_ID = S.PAYER_ID)
+    WHEN MATCHED THEN UPDATE SET T.PAYER_NM = S.PAYER_NM
+
+- id: Q36
+  title: Nightly cost summary procedure
+  trap: "PL/SQL procedure with a cursor loop"
+  compare: false
+  sql: |
+    CREATE OR REPLACE PROCEDURE REFRESH_PAYER_COST AS
+      CURSOR C IS SELECT PAYER_ID, SUM(TOTAL_CLAIM_COST) AS COST FROM ENC_FACT GROUP BY PAYER_ID;
+    BEGIN
+      DELETE FROM PAYER_COST_SUMMARY;
+      FOR R IN C LOOP
+        INSERT INTO PAYER_COST_SUMMARY (PAYER_ID, COST, LOAD_DT) VALUES (R.PAYER_ID, R.COST, SYSDATE);
+      END LOOP;
+      COMMIT;
+    END;

@@ -1,0 +1,27 @@
+# Databricks Asset Bundle for Parity.
+#   databricks bundle deploy -t dev
+#   databricks bundle run parity_benchmark -t dev
+bundle:
+  name: parity
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    default: workspace
+  endpoint:
+    description: Model Serving endpoint for the AI step
+    default: databricks-qwen35-122b-a10b
+  warehouse_id:
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+targets:
+  dev:
+    mode: development
+    default: true
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/prod

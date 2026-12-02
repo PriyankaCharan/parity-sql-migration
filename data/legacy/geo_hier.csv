@@ -1,0 +1,123 @@
+GEO_ID,GEO_NM,GEO_LEVEL,PARENT_GEO_ID
+1,Massachusetts,STATE,
+2,Barnstable County,COUNTY,1
+3,Berkshire County,COUNTY,1
+4,Bristol County,COUNTY,1
+5,Essex County,COUNTY,1
+6,Franklin County,COUNTY,1
+7,Hampden County,COUNTY,1
+8,Hampshire County,COUNTY,1
+9,Middlesex County,COUNTY,1
+10,Norfolk County,COUNTY,1
+11,Plymouth County,COUNTY,1
+12,Suffolk County,COUNTY,1
+13,Worcester County,COUNTY,1
+14,Barnstable,CITY,2
+15,Bourne,CITY,2
+16,Dennis,CITY,2
+17,Falmouth,CITY,2
+18,Sandwich,CITY,2
+19,Wellfleet,CITY,2
+20,West Falmouth,CITY,2
+21,Yarmouth,CITY,2
+22,Lee,CITY,3
+23,New Marlborough,CITY,3
+24,North Adams,CITY,3
+25,Sandisfield,CITY,3
+26,West Stockbridge,CITY,3
+27,Williamstown,CITY,3
+28,Dartmouth,CITY,4
+29,Fairhaven,CITY,4
+30,Fall River,CITY,4
+31,Mansfield,CITY,4
+32,New Bedford,CITY,4
+33,Rehoboth,CITY,4
+34,Seekonk,CITY,4
+35,Taunton,CITY,4
+36,Amesbury,CITY,5
+37,Andover,CITY,5
+38,Beverly,CITY,5
+39,Danvers,CITY,5
+40,Haverhill,CITY,5
+41,Lawrence,CITY,5
+42,Lynnfield,CITY,5
+43,Marblehead,CITY,5
+44,North Andover,CITY,5
+45,Peabody,CITY,5
+46,Rowley,CITY,5
+47,Saugus,CITY,5
+48,Orange,CITY,6
+49,Chicopee,CITY,7
+50,Hampden,CITY,7
+51,Ludlow,CITY,7
+52,Springfield,CITY,7
+53,West Springfield,CITY,7
+54,Westfield,CITY,7
+55,Wilbraham,CITY,7
+56,Amherst Center,CITY,8
+57,Belchertown,CITY,8
+58,Chesterfield,CITY,8
+59,Hadley,CITY,8
+60,North Amherst,CITY,8
+61,Northampton,CITY,8
+62,Arlington,CITY,9
+63,Billerica,CITY,9
+64,Burlington,CITY,9
+65,Cambridge,CITY,9
+66,Framingham,CITY,9
+67,Lexington,CITY,9
+68,Lowell,CITY,9
+69,Malden,CITY,9
+70,Medford,CITY,9
+71,Melrose,CITY,9
+72,Newton,CITY,9
+73,Pepperell,CITY,9
+74,Somerville,CITY,9
+75,Stoneham,CITY,9
+76,Tewksbury,CITY,9
+77,Tyngsborough,CITY,9
+78,Waltham,CITY,9
+79,Watertown,CITY,9
+80,Wayland,CITY,9
+81,Westford,CITY,9
+82,Weston,CITY,9
+83,Cohasset,CITY,10
+84,Dedham,CITY,10
+85,Franklin,CITY,10
+86,Medfield,CITY,10
+87,Milton,CITY,10
+88,Needham,CITY,10
+89,Quincy,CITY,10
+90,Randolph,CITY,10
+91,Stoughton,CITY,10
+92,Walpole,CITY,10
+93,Weymouth,CITY,10
+94,Wrentham,CITY,10
+95,Bridgewater,CITY,11
+96,Brockton,CITY,11
+97,Hanover,CITY,11
+98,Marshfield,CITY,11
+99,Middleborough Center,CITY,11
+100,Pembroke,CITY,11
+101,Plympton,CITY,11
+102,Rockland,CITY,11
+103,Wareham,CITY,11
+104,West Bridgewater,CITY,11
+105,Whitman,CITY,11
+106,Boston,CITY,12
+107,Chelsea,CITY,12
+108,Revere,CITY,12
+109,Winthrop,CITY,12
+110,Auburn,CITY,13
+111,Douglas,CITY,13
+112,East Brookfield,CITY,13
+113,East Douglas,CITY,13
+114,Fitchburg,CITY,13
+115,Grafton,CITY,13
+116,Milford,CITY,13
+117,Northbridge,CITY,13
+118,Shrewsbury,CITY,13
+119,Templeton,CITY,13
+120,Upton,CITY,13
+121,West Boylston,CITY,13
+122,Worcester,CITY,13

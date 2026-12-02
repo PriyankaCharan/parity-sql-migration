@@ -1,0 +1,15 @@
+resources:
+  apps:
+    parity:
+      name: parity-sql-migration
+      description: Oracle to Databricks SQL migration that proves the results match.
+      source_code_path: ..
+      resources:
+        - name: serving-endpoint
+          serving_endpoint:
+            name: ${var.endpoint}
+            permission: CAN_QUERY
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE

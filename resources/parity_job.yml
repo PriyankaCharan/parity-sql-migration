@@ -1,0 +1,20 @@
+resources:
+  jobs:
+    parity_benchmark:
+      name: parity-benchmark
+      description: Load the legacy sample, run the Oracle-vs-Databricks benchmark and migrate the legacy views.
+      tasks:
+        - task_key: load_legacy_mirror
+          notebook_task:
+            notebook_path: ../notebooks/01_load_legacy_mirror.py
+            base_parameters: {catalog: "${var.catalog}"}
+        - task_key: benchmark
+          depends_on: [{task_key: load_legacy_mirror}]
+          notebook_task:
+            notebook_path: ../notebooks/02_benchmark.py
+            base_parameters: {catalog: "${var.catalog}", endpoint: "${var.endpoint}"}
+        - task_key: migrate_views
+          depends_on: [{task_key: load_legacy_mirror}]
+          notebook_task:
+            notebook_path: ../notebooks/03_migrate_views.py
+            base_parameters: {catalog: "${var.catalog}"}
