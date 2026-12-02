@@ -35,11 +35,23 @@ def load_suite(path: str = SUITE) -> List[dict]:
         return yaml.safe_load(f)
 
 
+_CACHE: Dict[str, dict] = {}
+
+
 def oracle_result(qid: str, folder: str = ORACLE_RESULTS) -> Optional[pd.DataFrame]:
-    path = os.path.join(folder, f"{qid}.csv")
-    if not os.path.exists(path):
+    """Oracle's own result for a query, captured in Oracle FreeSQL (oracle_results.json:
+    {query id: {"c": [columns], "r": [[row values]]}})."""
+    path = os.path.join(folder, "oracle_results.json")
+    if path not in _CACHE:
+        if not os.path.exists(path):
+            return None
+        import json
+        with open(path) as f:
+            _CACHE[path] = json.load(f)
+    entry = _CACHE[path].get(qid)
+    if entry is None:
         return None
-    return pd.read_csv(path, dtype=str, keep_default_na=False, na_values=[""])
+    return pd.DataFrame(entry["r"], columns=entry["c"])
 
 
 @dataclass
@@ -63,7 +75,9 @@ def evaluate(run_sql: RunSQL, engines: Dict[str, Callable[[str], Conversion]], s
         for name, convert in engines.items():
             conv = convert(q["sql"])
             status, detail = "not_run", ""
-            if conv.sql is None or conv.status in ("needs_ai", "failed"):
+            if not q.get("compare", True):
+                detail = f"conversion only ({conv.status})"
+            elif conv.sql is None or conv.status in ("needs_ai", "failed"):
                 status, detail = "error", conv.error or "not converted"
             elif q.get("compare", True):
                 try:
