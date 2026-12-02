@@ -92,10 +92,11 @@ with tab_convert:
     conv = st.session_state.get("conv")
     if conv is not None:
         if conv.status == "needs_ai" and ENDPOINT:
-            st.warning(f"The rules stopped here: {conv.error}")
+            st.warning(f"The rules stopped here: {conv.error or 'needs a rewrite the rules do not cover'}")
             if st.button("Convert the rest with AI"):
                 with st.spinner("Asking the model..."):
-                    st.session_state.conv = conv = AIConverter(databricks_llm(ENDPOINT)).convert(oracle_sql, conv)
+                    st.session_state.conv = AIConverter(databricks_llm(ENDPOINT)).convert(oracle_sql, conv)
+                st.rerun()
         left, right = st.columns(2)
         left.markdown("**Plain transpiler (sqlglot)**")
         left.code(st.session_state.base.sql or st.session_state.base.error, language="sql")
@@ -151,9 +152,11 @@ with tab_score:
         st.caption(f"Run at {res['run_at'].iloc[0]} · {scored['id'].nunique()} Oracle queries with a stored Oracle result")
         cols = st.columns(len(table))
         for col, (engine, row) in zip(cols, table.iterrows()):
-            col.metric(engine, f"{int(row['match'])} / {int(row[['match', 'wrong', 'error']].sum())} match",
-                       f"{int(row['wrong'])} silently wrong", delta_color="inverse")
-        st.bar_chart(table[["match", "wrong", "error"]], horizontal=True, color=["#2E9E6B", "#D64545", "#9AA5B1"])
+            total = int(row[["match", "wrong", "error"]].sum())
+            col.metric(engine, f"{int(row['match'])} / {total} match")
+            col.caption(f"{int(row['wrong'])} silently wrong · {int(row['error'])} did not run")
+        # columns are drawn in alphabetical order (error, match, wrong), so colours follow that order
+        st.bar_chart(table[["error", "match", "wrong"]], horizontal=True, color=["#9AA5B1", "#2E9E6B", "#D64545"])
         st.markdown("**Per query**")
         wide = scored.pivot_table(index=["id", "title"], columns="engine", values="status", aggfunc="first")
         st.dataframe(wide.reset_index(), hide_index=True, use_container_width=True)
