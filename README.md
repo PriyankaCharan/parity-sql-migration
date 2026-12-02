@@ -39,6 +39,28 @@ queries and data:
 Each query ends as **match** (same answer as Oracle), **wrong** (runs but the answer differs, the dangerous
 case), or **error** (does not run).
 
+## Results (Databricks serverless, 33 queries with an Oracle result)
+
+| Approach | Match | Silently wrong | Did not run | Match rate |
+| --- | --- | --- | --- | --- |
+| sqlglot (plain transpiler) | 17 | 5 | 11 | 51.5% |
+| **Parity** (rules) | **33** | **0** | **0** | **100%** |
+| **Parity + AI** | **33** | **0** | **0** | **100%** |
+
+The 5 silently wrong results from the plain transpiler are the reason this project exists. Each one ran
+without an error and returned a plausible-looking table:
+
+| Query | Oracle trap | What went wrong |
+| --- | --- | --- |
+| Q02 | `\|\|` ignores NULL in Oracle | 54 of 200 patient full names came back NULL |
+| Q06 | `(+)` outer join with a filter on the outer table | 162 rows instead of 200: patients with no 2026 visits disappeared |
+| Q20 | `LAST_DAY` + `TRUNC` | 1 row instead of 11 months |
+| Q24 | `INSTR` with an occurrence argument | all 37 rows had the wrong second word |
+| Q31 | `GREATEST` returns NULL if any input is NULL | 88 of 136 diagnosis counts were wrong |
+
+The 3 remaining queries (SYSDATE, MERGE, a PL/SQL procedure) are converted but not scored, because their
+result depends on when they run or they change data.
+
 ## Repository
 
 ```
