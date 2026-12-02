@@ -29,7 +29,7 @@ class Comparison:
 
 
 def _norm_value(v: Any):
-    if v is None:
+    if v is None or v is pd.NaT:
         return None
     if isinstance(v, float) and math.isnan(v):
         return None
