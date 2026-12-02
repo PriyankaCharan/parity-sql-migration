@@ -167,7 +167,7 @@ class OracleToDatabricks:
         res = Conversion(source=oracle_sql.strip())
         text = oracle_sql.strip().rstrip(";").strip()
         if re.match(r"(?is)^\s*(CREATE\s+(OR\s+REPLACE\s+)?(PROCEDURE|FUNCTION|PACKAGE|TRIGGER)|DECLARE|BEGIN)\b", text):
-            res.status = "needs_ai"
+            res.status, res.error = "needs_ai", "PL/SQL block (procedure, function, package or trigger)"
             res.changes.append(Change("plsql", HIGH, "PL/SQL block: rewrite as Databricks SQL scripting, a SQL function or a Python job."))
             return res
         try:
