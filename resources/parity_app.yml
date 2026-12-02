@@ -4,6 +4,7 @@ resources:
       name: parity-sql-migration
       description: Oracle to Databricks SQL migration that proves the results match.
       source_code_path: ..
+      # Least privilege: query the model, use the warehouse, and SELECT the legacy mirror and results tables.
       resources:
         - name: serving-endpoint
           serving_endpoint:
@@ -13,3 +14,48 @@ resources:
           sql_warehouse:
             id: ${var.warehouse_id}
             permission: CAN_USE
+        - name: legacy-geo-hier
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity_legacy.geo_hier
+            securable_type: TABLE
+            permission: SELECT
+        - name: legacy-payer-ref
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity_legacy.payer_ref
+            securable_type: TABLE
+            permission: SELECT
+        - name: legacy-org-ref
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity_legacy.org_ref
+            securable_type: TABLE
+            permission: SELECT
+        - name: legacy-prov-ref
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity_legacy.prov_ref
+            securable_type: TABLE
+            permission: SELECT
+        - name: legacy-pat-master
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity_legacy.pat_master
+            securable_type: TABLE
+            permission: SELECT
+        - name: legacy-enc-fact
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity_legacy.enc_fact
+            securable_type: TABLE
+            permission: SELECT
+        - name: legacy-dx-fact
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity_legacy.dx_fact
+            securable_type: TABLE
+            permission: SELECT
+        - name: result-benchmark-results
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity.benchmark_results
+            securable_type: TABLE
+            permission: SELECT
+        - name: result-migration-plan
+          uc_securable:
+            securable_full_name: ${var.catalog}.parity.migration_plan
+            securable_type: TABLE
+            permission: SELECT
